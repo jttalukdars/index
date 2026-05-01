@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Jyoti Brothers AutoHub</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#EDE9E2;font-family:'DM Sans',system-ui,sans-serif}
+  @keyframes jb-spin{to{transform:rotate(360deg)}}
+</style>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<!-- React + Babel -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+
+<!-- Firebase init (before React) -->
+<script>
+  firebase.initializeApp({
+    apiKey:            "AIzaSyAT98hGztYnAflrE3BcDeGuAcFSWiOX394",
+    authDomain:        "jb-crm-1dd95.firebaseapp.com",
+    databaseURL:       "https://jb-crm-1dd95-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId:         "jb-crm-1dd95",
+    storageBucket:     "jb-crm-1dd95.firebasestorage.app",
+    messagingSenderId: "79032153853",
+    appId:             "1:79032153853:web:e5dc17261da80734a27094"
+  });
+  var db = firebase.database();
+  console.log("✅ Firebase connected — Jyoti Brothers CRM");
+
+  // Cloud read/write helpers
+  window.dbGet = function(key) {
+    return db.ref(key).once("value").then(function(snap){ return snap.exists() ? snap.val() : null; });
+  };
+  window.dbSet = function(key, val) {
+    return db.ref(key).set(val);
+  };
+</script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+
+const EXECUTIVES    = ["Ranjan","Vivek","Mrigen","Seema","Debajit","Monalisha","Diagnostic"];
+const PRODUCTS      = ["Celfrost Visicooler","Elanpro Display Cooler","Ice Maker Machine","Lavazza Coffee Machine","Bakery Display Counter","Deep Freezer","Undercounter Chiller","Diagnostic Equipment","Kitchen Equipment","Minibar Refrigerator","Other"];
+const LEAD_STATUSES = ["New","Contacted","Quoted","Follow-up","Won","Lost"];
+const REGIONS       = ["Guwahati","Assam (Other)","Meghalaya","Manipur","Nagaland","Arunachal Pradesh","Tripura","Mizoram","Bhutan"];
+const MONTHS        = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const YEARS         = ["2026","2027","2028","2029","2030"];
+const WA_TYPES      = [
+  {value:"initial_inquiry",    label:"Initial Inquiry Reply"},
+  {value:"quotation_followup", label:"Quotation Follow-up"},
+  {value:"amc_renewal",        label:"AMC Renewal Reminder"},
+  {value:"new_product",        label:"New Product Announcement"},
+  {value:"payment_reminder",   label:"Payment Reminder"},
+  {value:"service_call",       label:"Service Call Follow-up"},
+  {value:"post_sale",          label:"Thank You / Post-sale"},
+];
+
+const C = {
+  bg:"#EDE9E2", sidebar:"#1C1C1C", sidebarBdr:"#2E2E2E",
+  card:"#FAFAF8", cardAlt:"#F2EFE9", cardBorder:"#DEDAD3",
+  brand:"#7A1515", text:"#1A1A1A", textMuted:"#6B6560", textDim:"#AAA49E",
+  success:"#2D7A4F", warning:"#B8600A", danger:"#B83232", blue:"#1A5580",
+  inputBg:"#FFFFFF", inputBdr:"#CECCA5",
+};
+const statusColors = {New:C.blue,Contacted:"#6B3FA0",Quoted:C.warning,"Follow-up":"#0D7A6B",Won:C.success,Lost:C.danger};
+
+// ── JB Logo ───────────────────────────────────────────────────────────────────
+const JBLogo = ({size=44}) => (
+  <svg width={size} height={size} viewBox="0 0 200 250" fill="none">
+    <circle cx="55"  cy="52"  r="14" fill={C.brand}/>
+    <rect   x="40"  y="70"   width="30" height="117" fill={C.brand}/>
+    <line x1="40"  y1="76"  x2="3"   y2="25"  stroke={C.brand} strokeWidth="3.5" strokeLinecap="round"/>
+    <line x1="70"  y1="76"  x2="100" y2="5"   stroke={C.brand} strokeWidth="3.5" strokeLinecap="round"/>
+    <line x1="40"  y1="187" x2="5"   y2="250" stroke={C.brand} strokeWidth="3.5" strokeLinecap="round"/>
+    <line x1="70"  y1="187" x2="100" y2="250" stroke={C.brand} strokeWidth="3.5" strokeLinecap="round"/>
+    <circle cx="145" cy="52"  r="14" fill={C.brand}/>
+    <rect   x="130" y="70"   width="30" height="117" fill={C.brand}/>
+    <line x1="130" y1="76"  x2="100" y2="5"   stroke={C.brand} strokeWidth="3.5" strokeLinecap="round"/>
+    <line x1="160" y1="76"  x2="197" y2="25"  stroke={C.brand} strokeWidth="3.5" strokeLinecap="round"/>
+    <line x1="130" y1="187" x2="100" y2="250" stroke={C.brand} strokeWidth="3.5" strokeLinecap="round"/>
+    <line x1="160" y1="187" x2="195" y2="250" stroke={C.brand} strokeWidth="3.5" strokeLinecap="round"/>
+  </svg>
+);
+
+// ── Shared UI ─────────────────────────────────────────────────────────────────
+const Card = ({children,style={},onClick}) => (
+  <div onClick={onClick} style={{backgroundColor:C.card,border:`1px solid ${C.cardBorder}`,borderRadius:10,padding:20,...style}}>{children}</div>
+);
+const Inp = ({value,onChange,placeholder,type="text",style={}}) => (
+  <input type={type} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}
+    style={{width:"100%",padding:"9px 12px",borderRadius:7,border:`1px solid ${C.inputBdr}`,backgroundColor:C.inputBg,color:C.text,fontSize:13,outline:"none",boxSizing:"border-box",...style}}/>
+);
+const Sel = ({value,onChange,options,style={}}) => (
+  <select value={value} onChange={e=>onChange(e.target.value)}
+    style={{width:"100%",padding:"9px 12px",borderRadius:7,border:`1px solid ${C.inputBdr}`,backgroundColor:C.inputBg,color:C.text,fontSize:13,outline:"none",boxSizing:"border-box",...style}}>
+    <option value="">Select…</option>
+    {options.map(o=><option key={o.value||o} value={o.value||o}>{o.label||o}</option>)}
+  </select>
+);
+const Btn = ({children,onClick,variant="primary",style={},disabled=false}) => {
+  const v = {
+    primary:{backgroundColor:C.brand,color:"#FFF"},
+    ghost:{backgroundColor:"transparent",color:C.brand,border:`1.5px solid ${C.brand}`},
+    danger:{backgroundColor:C.danger,color:"#FFF"},
+    muted:{backgroundColor:"#E0DDD6",color:C.textMuted},
+  };
+  return <button onClick={onClick} disabled={disabled}
+    style={{padding:"9px 18px",borderRadius:7,border:"none",cursor:disabled?"not-allowed":"pointer",fontSize:13,fontWeight:600,opacity:disabled?0.45:1,...v[variant],...style}}>{children}</button>;
+};
+const Lbl = ({children}) => <div style={{fontSize:11,color:C.textMuted,marginBottom:5,letterSpacing:0.8,textTransform:"uppercase",fontWeight:600}}>{children}</div>;
+const Spinner = () => (
+  <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",height:220,gap:12}}>
+    <div style={{width:30,height:30,borderRadius:"50%",border:`3px solid ${C.brand}`,borderTopColor:"transparent",animation:"jb-spin 0.85s linear infinite"}}/>
+    <div style={{fontSize:13,color:C.textMuted}}>AI is working…</div>
+  </div>
+);
+const Tag = ({label,color}) => (
+  <span style={{fontSize:11,padding:"3px 9px",borderRadius:20,backgroundColor:color+"22",color,border:`1px solid ${color}55`,fontWeight:600}}>{label}</span>
+);
+const PeriodBadge = ({month,year}) => (
+  <span style={{fontSize:12,color:C.brand,fontWeight:700,backgroundColor:C.brand+"15",padding:"2px 11px",borderRadius:20,border:`1px solid ${C.brand}33`}}>
+    {MONTHS[parseInt(month,10)-1]} {year}
+  </span>
+);
+
+// ── Setup Screen ──────────────────────────────────────────────────────────────
+function SetupScreen({onDone}) {
+  const [key,setKey]       = useState("");
+  const [err,setErr]       = useState("");
+  const [testing,setTesting] = useState(false);
+
+  const save = async () => {
+    if (!key.trim()) return;
+    setTesting(true); setErr("");
+    try {
+      const r = await fetch("https://api.anthropic.com/v1/messages",{
+        method:"POST",
+        headers:{"Content-Type":"application/json","x-api-key":key.trim(),"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+        body:JSON.stringify({model:"claude-haiku-4-5-20251001",max_tokens:5,messages:[{role:"user",content:"hi"}]})
+      });
+      if (r.status===401){setErr("❌ Invalid key — please check and try again.");setTesting(false);return;}
+      localStorage.setItem("jb-api-key",key.trim());
+      onDone();
+    } catch(e){setErr("❌ Connection failed. Check your internet.");}
+    setTesting(false);
+  };
+
+  return (
+    <div style={{backgroundColor:C.bg,minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
+      <div style={{backgroundColor:C.card,border:`1px solid ${C.cardBorder}`,borderRadius:14,padding:40,width:460,boxShadow:"0 8px 40px rgba(0,0,0,0.10)"}}>
+        <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:24}}>
+          <JBLogo size={48}/>
+          <div>
+            <div style={{fontSize:10,letterSpacing:3,color:C.textMuted,textTransform:"uppercase",marginBottom:3}}>Jyoti Brothers</div>
+            <div style={{fontSize:22,fontWeight:800,color:C.text}}>Auto<span style={{color:C.brand}}>Hub</span></div>
+          </div>
+        </div>
+
+        <div style={{backgroundColor:"#F0FFF4",border:"1px solid #A8DDB5",borderRadius:9,padding:14,marginBottom:22,fontSize:12,color:"#1A5C30",lineHeight:1.9}}>
+          ☁️ <strong>Cloud sync is active</strong> — Firebase connected<br/>
+          ✅ Data saves in real-time across all devices<br/>
+          ✅ Open on any phone, laptop or share with team<br/>
+          ⚡ Just enter your Anthropic key to unlock AI features
+        </div>
+
+        <Lbl>Anthropic API Key</Lbl>
+        <Inp value={key} onChange={setKey} placeholder="sk-ant-api03-..." type="password"/>
+        <div style={{marginTop:8,marginBottom:20}}>
+          <a href="https://console.anthropic.com/settings/keys" target="_blank"
+            style={{fontSize:12,color:C.brand,textDecoration:"none"}}>
+            → Get your free key from console.anthropic.com
+          </a>
+        </div>
+
+        {err&&<div style={{color:C.danger,fontSize:12,marginBottom:14,padding:"8px 12px",backgroundColor:C.danger+"11",borderRadius:7}}>{err}</div>}
+
+        <Btn onClick={save} disabled={testing||!key.trim()} style={{width:"100%"}}>
+          {testing?"⏳ Verifying…":"Open AutoHub →"}
+        </Btn>
+        <div style={{marginTop:10,fontSize:11,color:C.textMuted,textAlign:"center"}}>
+          One-time setup per device. Key saved in your browser.
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── DASHBOARD ─────────────────────────────────────────────────────────────────
+function Dashboard({leads,setTab,month,year}) {
+  const today = new Date().toISOString().split("T")[0];
+  const stats = [
+    {label:"Total Leads",    value:leads.length,                                                                                     color:C.blue,    tab:"leads"},
+    {label:"Deals Won",      value:leads.filter(l=>l.status==="Won").length,                                                         color:C.success, tab:"leads"},
+    {label:"Follow-ups Due", value:leads.filter(l=>l.followUpDate&&l.followUpDate<=today&&!["Won","Lost"].includes(l.status)).length, color:C.warning, tab:"followup"},
+    {label:"Lost",           value:leads.filter(l=>l.status==="Lost").length,                                                        color:C.danger,  tab:"leads"},
+  ];
+  const recent = [...leads].sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt)).slice(0,6);
+  const wonVal = leads.filter(l=>l.status==="Won"&&l.price).reduce((s,l)=>s+Number(l.price),0);
+
+  return (
+    <div style={{padding:28}}>
+      <div style={{marginBottom:22}}>
+        <div style={{fontSize:10,color:C.brand,letterSpacing:3.5,textTransform:"uppercase",marginBottom:4,fontWeight:700}}>Business Automation Hub</div>
+        <h1 style={{fontSize:26,fontWeight:800,color:C.text,margin:0}}>Jyoti Brothers <span style={{color:C.brand}}>AutoHub</span></h1>
+        <div style={{display:"flex",alignItems:"center",gap:10,marginTop:8}}>
+          <span style={{fontSize:13,color:C.textMuted}}>Showing data for</span>
+          <PeriodBadge month={month} year={year}/>
+        </div>
+      </div>
+
+      <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:12,marginBottom:18}}>
+        {stats.map(s=>(
+          <Card key={s.label} onClick={()=>setTab(s.tab)} style={{cursor:"pointer",borderLeft:`3px solid ${s.color}`,padding:"16px 18px",backgroundColor:C.cardAlt}}>
+            <div style={{fontSize:10,color:C.textMuted,textTransform:"uppercase",letterSpacing:0.8,fontWeight:600}}>{s.label}</div>
+            <div style={{fontSize:36,fontWeight:900,color:s.color,lineHeight:1.2,marginTop:6}}>{s.value}</div>
+          </Card>
+        ))}
+      </div>
+
+      {wonVal>0&&(
+        <Card style={{marginBottom:18,backgroundColor:"#F7F0E6",borderColor:C.brand+"44",borderLeft:`4px solid ${C.brand}`}}>
+          <div style={{display:"flex",alignItems:"center",gap:14}}>
+            <div style={{fontSize:26}}>🏆</div>
+            <div>
+              <div style={{fontSize:11,color:C.textMuted,textTransform:"uppercase",letterSpacing:0.8,fontWeight:600}}>Revenue Won — <PeriodBadge month={month} year={year}/></div>
+              <div style={{fontSize:26,fontWeight:900,color:C.brand,marginTop:4}}>₹{wonVal.toLocaleString("en-IN")}</div>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16,marginBottom:16}}>
+        <Card>
+          <div style={{fontSize:11,color:C.brand,fontWeight:700,marginBottom:14,letterSpacing:0.8,textTransform:"uppercase"}}>Quick Actions</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+            {[["＋ Add Lead","leads"],["💬 WhatsApp AI","whatsapp"],["📄 Quotation AI","quotation"],["📅 Follow-ups","followup"]].map(([l,t])=>(
+              <button key={t+l} onClick={()=>setTab(t)} style={{padding:"12px 10px",borderRadius:8,backgroundColor:C.cardAlt,border:`1px solid ${C.cardBorder}`,color:C.text,cursor:"pointer",fontSize:12,textAlign:"left",fontWeight:500}}>{l}</button>
+            ))}
+          </div>
+        </Card>
+        <Card>
+          <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
+            <div style={{fontSize:11,color:C.brand,fontWeight:700,letterSpacing:0.8,textTransform:"uppercase"}}>Recent Leads</div>
+            <PeriodBadge month={month} year={year}/>
+          </div>
+          {recent.length===0
+            ?<div style={{textAlign:"center",padding:"24px 0",color:C.textMuted,fontSize:13}}><div style={{fontSize:24,marginBottom:8}}>📭</div>No leads for {MONTHS[parseInt(month,10)-1]} {year}</div>
+            :recent.map(l=>(
+              <div key={l.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"8px 0",borderBottom:`1px solid ${C.cardBorder}`}}>
+                <div>
+                  <div style={{fontSize:13,color:C.text,fontWeight:600}}>{l.name}</div>
+                  <div style={{fontSize:11,color:C.textMuted}}>{l.product} · {l.region}</div>
+                </div>
+                <Tag label={l.status} color={statusColors[l.status]}/>
+              </div>
+            ))
+          }
+        </Card>
+      </div>
+
+      <Card>
+        <div style={{fontSize:11,color:C.brand,fontWeight:700,marginBottom:14,letterSpacing:0.8,textTransform:"uppercase"}}>Modules</div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10}}>
+          {[["Leads","Track inquiries","◎","leads"],["WhatsApp AI","Send messages","◉","whatsapp"],["Quotation AI","Multi-product","◑","quotation"],["Follow-ups","Pipeline","◒","followup"]].map(([n,d,ic,t])=>(
+            <button key={t} onClick={()=>setTab(t)} style={{padding:14,borderRadius:9,backgroundColor:C.cardAlt,border:`1px solid ${C.cardBorder}`,cursor:"pointer",textAlign:"left"}}>
+              <div style={{fontSize:20,marginBottom:7,color:C.brand}}>{ic}</div>
+              <div style={{fontSize:12,fontWeight:700,color:C.text}}>{n}</div>
+              <div style={{fontSize:11,color:C.textMuted,marginTop:3}}>{d}</div>
+            </button>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+// ── LEAD MANAGER ──────────────────────────────────────────────────────────────
+function LeadManager({leads,saveLeads,month,year}) {
+  const [showForm,setShowForm] = useState(false);
+  const [filterStatus,setFilterStatus] = useState("");
+  const [filterExec,setFilterExec]     = useState("");
+  const [form,setForm] = useState({name:"",phone:"",product:"",region:"",executive:"",status:"New",followUpDate:"",price:"",notes:""});
+  const f = (k,v) => setForm(p=>({...p,[k]:v}));
+
+  const add = () => {
+    if (!form.name||!form.product) return;
+    saveLeads([...leads,{...form,id:Date.now().toString(),createdAt:new Date().toISOString()}]);
+    setForm({name:"",phone:"",product:"",region:"",executive:"",status:"New",followUpDate:"",price:"",notes:""});
+    setShowForm(false);
+  };
+  const del = id => saveLeads(leads.filter(l=>l.id!==id));
+  const upd = (id,status) => saveLeads(leads.map(l=>l.id===id?{...l,status}:l));
+  const filtered = leads.filter(l=>(!filterStatus||l.status===filterStatus)&&(!filterExec||l.executive===filterExec));
+
+  return (
+    <div style={{padding:28}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:18}}>
+        <div>
+          <h2 style={{fontSize:20,fontWeight:800,color:C.text,margin:0}}>Lead Manager</h2>
+          <div style={{display:"flex",alignItems:"center",gap:8,marginTop:6}}>
+            <span style={{fontSize:12,color:C.textMuted}}>{leads.length} leads for</span>
+            <PeriodBadge month={month} year={year}/>
+          </div>
+        </div>
+        <Btn onClick={()=>setShowForm(!showForm)}>{showForm?"✕ Cancel":"＋ Add Lead"}</Btn>
+      </div>
+
+      {showForm&&(
+        <Card style={{marginBottom:20,borderColor:C.brand}}>
+          <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
+            <span style={{fontSize:13,color:C.brand,fontWeight:700}}>New Lead</span>
+            <PeriodBadge month={month} year={year}/>
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:12}}>
+            <div><Lbl>Customer Name *</Lbl><Inp value={form.name} onChange={v=>f("name",v)} placeholder="Hotel / Business"/></div>
+            <div><Lbl>Phone</Lbl><Inp value={form.phone} onChange={v=>f("phone",v)} placeholder="+91 XXXXXXXXXX"/></div>
+            <div><Lbl>Product *</Lbl><Sel value={form.product} onChange={v=>f("product",v)} options={PRODUCTS}/></div>
+            <div><Lbl>Region</Lbl><Sel value={form.region} onChange={v=>f("region",v)} options={REGIONS}/></div>
+            <div><Lbl>Assign To</Lbl><Sel value={form.executive} onChange={v=>f("executive",v)} options={EXECUTIVES}/></div>
+            <div><Lbl>Status</Lbl><Sel value={form.status} onChange={v=>f("status",v)} options={LEAD_STATUSES}/></div>
+            <div><Lbl>Deal Value (₹)</Lbl><Inp type="number" value={form.price} onChange={v=>f("price",v)} placeholder="85000"/></div>
+            <div><Lbl>Follow-up Date</Lbl><Inp type="date" value={form.followUpDate} onChange={v=>f("followUpDate",v)}/></div>
+            <div><Lbl>Notes</Lbl><Inp value={form.notes} onChange={v=>f("notes",v)} placeholder="What did customer say?"/></div>
+          </div>
+          <div style={{marginTop:14,display:"flex",gap:10}}>
+            <Btn onClick={add}>Save Lead</Btn>
+            <Btn variant="ghost" onClick={()=>setShowForm(false)}>Cancel</Btn>
+          </div>
+        </Card>
+      )}
+
+      <div style={{display:"flex",gap:10,marginBottom:12}}>
+        <Sel value={filterStatus} onChange={setFilterStatus} options={["", ...LEAD_STATUSES].map(s=>({value:s,label:s||"All Statuses"}))} style={{width:155}}/>
+        <Sel value={filterExec}   onChange={setFilterExec}   options={["", ...EXECUTIVES].map(e=>({value:e,label:e||"All Executives"}))} style={{width:175}}/>
+        {(filterStatus||filterExec)&&<Btn variant="muted" onClick={()=>{setFilterStatus("");setFilterExec("");}} style={{padding:"8px 12px"}}>Clear</Btn>}
+      </div>
+
+      <Card style={{padding:0,overflow:"hidden"}}>
+        <table style={{width:"100%",borderCollapse:"collapse"}}>
+          <thead>
+            <tr style={{backgroundColor:C.cardAlt}}>
+              {["Customer","Product","Region","Executive","Value","Follow-up","Status",""].map(h=>(
+                <th key={h} style={{padding:"11px 13px",textAlign:"left",fontSize:10,color:C.textMuted,fontWeight:700,letterSpacing:0.8,textTransform:"uppercase",borderBottom:`1px solid ${C.cardBorder}`}}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.length===0
+              ?<tr><td colSpan={8} style={{padding:44,textAlign:"center",color:C.textMuted,fontSize:13}}>
+                  <div style={{fontSize:24,marginBottom:8}}>📭</div>No leads for {MONTHS[parseInt(month,10)-1]} {year} — add your first!
+                </td></tr>
+              :filtered.map((l,i)=>{
+                const today=new Date().toISOString().split("T")[0];
+                const overdue=l.followUpDate&&l.followUpDate<today;
+                return (
+                  <tr key={l.id} style={{borderBottom:`1px solid ${C.cardBorder}`,backgroundColor:i%2===0?C.card:C.cardAlt}}>
+                    <td style={{padding:"11px 13px"}}><div style={{fontSize:13,color:C.text,fontWeight:600}}>{l.name}</div><div style={{fontSize:10,color:C.textMuted}}>{l.phone}</div></td>
+                    <td style={{padding:"11px 13px",fontSize:12,color:C.textMuted}}>{l.product}</td>
+                    <td style={{padding:"11px 13px",fontSize:12,color:C.textMuted}}>{l.region||"—"}</td>
+                    <td style={{padding:"11px 13px",fontSize:12,color:C.textMuted}}>{l.executive||"—"}</td>
+                    <td style={{padding:"11px 13px",fontSize:12,color:l.price?C.brand:C.textDim,fontWeight:l.price?700:400}}>{l.price?"₹"+Number(l.price).toLocaleString("en-IN"):"—"}</td>
+                    <td style={{padding:"11px 13px",fontSize:12,color:overdue?C.danger:C.textMuted}}>{l.followUpDate||"—"}{overdue?" ⚠":""}</td>
+                    <td style={{padding:"11px 13px"}}>
+                      <select value={l.status} onChange={e=>upd(l.id,e.target.value)}
+                        style={{fontSize:11,padding:"4px 8px",borderRadius:20,backgroundColor:statusColors[l.status]+"22",color:statusColors[l.status],border:`1px solid ${statusColors[l.status]}55`,cursor:"pointer",outline:"none",fontWeight:600}}>
+                        {LEAD_STATUSES.map(s=><option key={s} value={s}>{s}</option>)}
+                      </select>
+                    </td>
+                    <td style={{padding:"11px 13px"}}><button onClick={()=>del(l.id)} style={{fontSize:11,color:C.danger,background:"none",border:"none",cursor:"pointer",fontWeight:600}}>✕</button></td>
+                  </tr>
+                );
+              })
+            }
+          </tbody>
+        </table>
+      </Card>
+    </div>
+  );
+}
+
+// ── WHATSAPP AI ───────────────────────────────────────────────────────────────
+function WhatsAppAI() {
+  const [type,setType]         = useState("initial_inquiry");
+  const [product,setProduct]   = useState("");
+  const [customer,setCustomer] = useState("");
+  const [context,setContext]   = useState("");
+  const [msg,setMsg]           = useState("");
+  const [loading,setLoading]   = useState(false);
+  const [copied,setCopied]     = useState(false);
+
+  const generate = async () => {
+    if (!product) return;
+    setLoading(true); setMsg("");
+    const apiKey = localStorage.getItem("jb-api-key")||"";
+    try {
+      const typLabel = WA_TYPES.find(t=>t.value===type)?.label||type;
+      const prompt = `You are a business communication expert for Jyoti Brothers, a commercial refrigeration and food equipment company in Guwahati, Northeast India. Products: Celfrost & Elanpro refrigerators, Lavazza coffee machines, ice makers, bakery/kitchen equipment. Clients across Northeast India and Bhutan.\n\nGenerate a professional ready-to-send WhatsApp message:\n- Type: ${typLabel}\n- Product: ${product}\n- Customer: ${customer||"Customer"}\n- Context: ${context||"None"}\n\nRules: Max 180 words, warm Indian business tone, 3-5 emojis, clear next step, plain text only.\nSign off: "Jyoti Brothers, Guwahati | +91-XXXXXXXXXX"`;
+      const res = await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:600,messages:[{role:"user",content:prompt}]})});
+      const data = await res.json();
+      setMsg(data.content[0].text);
+    } catch(e){setMsg("Error: "+e.message);}
+    setLoading(false);
+  };
+  const copy = () => {navigator.clipboard.writeText(msg);setCopied(true);setTimeout(()=>setCopied(false),2000);};
+
+  return (
+    <div style={{padding:28}}>
+      <h2 style={{fontSize:20,fontWeight:800,color:C.text,margin:"0 0 5px"}}>WhatsApp AI Generator</h2>
+      <p style={{fontSize:13,color:C.textMuted,margin:"0 0 22px"}}>Generate professional WhatsApp messages instantly</p>
+      <div style={{display:"grid",gridTemplateColumns:"340px 1fr",gap:20}}>
+        <Card>
+          <div style={{fontSize:11,color:C.brand,fontWeight:700,marginBottom:14,letterSpacing:0.8,textTransform:"uppercase"}}>Settings</div>
+          <div style={{display:"flex",flexDirection:"column",gap:13}}>
+            <div><Lbl>Message Type</Lbl><Sel value={type} onChange={setType} options={WA_TYPES}/></div>
+            <div><Lbl>Product *</Lbl><Sel value={product} onChange={setProduct} options={PRODUCTS}/></div>
+            <div><Lbl>Customer</Lbl><Inp value={customer} onChange={setCustomer} placeholder="Mr. Sharma, Hotel Brahmaputra…"/></div>
+            <div><Lbl>Context</Lbl>
+              <textarea value={context} onChange={e=>setContext(e.target.value)} placeholder="Quoted ₹85,000 last week…"
+                style={{width:"100%",padding:"9px 12px",borderRadius:7,border:`1px solid ${C.inputBdr}`,backgroundColor:C.inputBg,color:C.text,fontSize:13,outline:"none",minHeight:80,resize:"vertical",boxSizing:"border-box"}}/>
+            </div>
+            <Btn onClick={generate} disabled={loading||!product}>{loading?"⏳ Generating…":"✨ Generate Message"}</Btn>
+          </div>
+        </Card>
+        <Card>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+            <div style={{fontSize:11,color:C.brand,fontWeight:700,letterSpacing:0.8,textTransform:"uppercase"}}>Generated Message</div>
+            {msg&&<Btn variant="ghost" onClick={copy} style={{padding:"5px 13px",fontSize:12}}>{copied?"✓ Copied!":"📋 Copy"}</Btn>}
+          </div>
+          {loading?<Spinner/>:msg
+            ?<><div style={{backgroundColor:C.cardAlt,borderRadius:9,padding:16,fontSize:14,lineHeight:1.8,color:C.text,whiteSpace:"pre-wrap",border:`1px solid ${C.cardBorder}`,minHeight:180}}>{msg}</div><div style={{marginTop:10,fontSize:11,color:C.textMuted}}>💡 Review before sending.</div></>
+            :<div style={{display:"flex",alignItems:"center",justifyContent:"center",height:200,color:C.textMuted,fontSize:13,flexDirection:"column",gap:8}}><div style={{fontSize:30}}>💬</div><div>Choose settings and click Generate</div></div>
+          }
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+// ── QUOTATION ─────────────────────────────────────────────────────────────────
+const emptyRow = () => ({id:Date.now().toString()+Math.random(),product:"",description:"",qty:"1",unit:"Nos",price:""});
+
+function QuotationGenerator() {
+  const [customer,setCustomer] = useState("");
+  const [region,setRegion]     = useState("Guwahati");
+  const [warranty,setWarranty] = useState("1 Year");
+  const [notes,setNotes]       = useState("");
+  const [rows,setRows]         = useState([emptyRow()]);
+  const [quote,setQuote]       = useState("");
+  const [loading,setLoading]   = useState(false);
+  const [copied,setCopied]     = useState(false);
+
+  const updRow = (id,k,v) => setRows(rs=>rs.map(r=>r.id===id?{...r,[k]:v}:r));
+  const addRow = () => setRows(rs=>[...rs,emptyRow()]);
+  const delRow = id => setRows(rs=>rs.filter(r=>r.id!==id));
+  const subtotal = rows.reduce((s,r)=>s+(Number(r.qty||0)*Number(r.price||0)),0);
+
+  const generate = async () => {
+    if (!customer||rows.every(r=>!r.product)) return;
+    setLoading(true); setQuote("");
+    const apiKey = localStorage.getItem("jb-api-key")||"";
+    const ref = `JB-Q-${Date.now().toString().slice(-6)}`;
+    const date = new Date().toLocaleDateString("en-IN",{day:"2-digit",month:"long",year:"numeric"});
+    const lines = rows.filter(r=>r.product).map((r,i)=>`${i+1}. ${r.product}${r.description?" – "+r.description:""} | Qty:${r.qty||1} ${r.unit} | Unit:${r.price?"₹"+Number(r.price).toLocaleString("en-IN"):"TBC"} | Total:${r.price?"₹"+(Number(r.qty||1)*Number(r.price)).toLocaleString("en-IN"):"TBC"}`).join("\n");
+    try {
+      const prompt = `Generate a professional business quotation in plain text with pipe-aligned tables:\n\nJyoti Brothers | Talukdar Complex, Ulubari, Guwahati-781008 | GST:18ABDPT0577F3ZG | +91-XXXXXXXXXX\n\nRef:${ref} | Date:${date} | Customer:${customer} | Region:${region} | Warranty:${warranty}\n${notes?"Notes:"+notes:""}\n\nITEMS:\n${lines}\nSubtotal: ₹${subtotal.toLocaleString("en-IN")}\n\nGST: Show as "GST (as applicable) — As per GST rules" — DO NOT calculate any GST.\nGrand Total: "Subtotal + GST (as applicable)"\n\nInclude: formatted table (Sr|Description|Qty|Unit|Unit Price|Amount), subtotal, GST line, grand total, T&Cs (50% advance, 30-day validity, warranty, delivery), signature block.`;
+      const res = await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1500,messages:[{role:"user",content:prompt}]})});
+      const data = await res.json();
+      setQuote(data.content[0].text);
+    } catch(e){setQuote("Error: "+e.message);}
+    setLoading(false);
+  };
+  const copy = () => {navigator.clipboard.writeText(quote);setCopied(true);setTimeout(()=>setCopied(false),2000);};
+
+  return (
+    <div style={{padding:28}}>
+      <h2 style={{fontSize:20,fontWeight:800,color:C.text,margin:"0 0 5px"}}>Quotation Generator</h2>
+      <p style={{fontSize:13,color:C.textMuted,margin:"0 0 22px"}}>Multi-product quotations with GST provision</p>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:20}}>
+        <div style={{display:"flex",flexDirection:"column",gap:14}}>
+          <Card>
+            <div style={{fontSize:11,color:C.brand,fontWeight:700,marginBottom:12,letterSpacing:0.8,textTransform:"uppercase"}}>Customer Details</div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+              <div style={{gridColumn:"1/-1"}}><Lbl>Customer Name *</Lbl><Inp value={customer} onChange={setCustomer} placeholder="Hotel / Business / Person"/></div>
+              <div><Lbl>Region</Lbl><Sel value={region} onChange={setRegion} options={REGIONS}/></div>
+              <div><Lbl>Warranty</Lbl><Sel value={warranty} onChange={setWarranty} options={["6 Months","1 Year","2 Years","3 Years","On-site AMC"]}/></div>
+              <div style={{gridColumn:"1/-1"}}><Lbl>Notes</Lbl><Inp value={notes} onChange={setNotes} placeholder="Special conditions…"/></div>
+            </div>
+          </Card>
+          <Card>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+              <div style={{fontSize:11,color:C.brand,fontWeight:700,letterSpacing:0.8,textTransform:"uppercase"}}>Products / Items</div>
+              <Btn variant="ghost" onClick={addRow} style={{padding:"5px 12px",fontSize:12}}>＋ Add Row</Btn>
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"2fr 1.5fr 50px 55px 80px 28px",gap:6,marginBottom:6}}>
+              {["Product","Description","Qty","Unit","Price (₹)",""].map(h=><div key={h} style={{fontSize:10,color:C.textMuted,fontWeight:700,textTransform:"uppercase",letterSpacing:0.5}}>{h}</div>)}
+            </div>
+            {rows.map(r=>(
+              <div key={r.id} style={{display:"grid",gridTemplateColumns:"2fr 1.5fr 50px 55px 80px 28px",gap:6,marginBottom:8,alignItems:"center"}}>
+                <Sel value={r.product} onChange={v=>updRow(r.id,"product",v)} options={PRODUCTS} style={{fontSize:12,padding:"7px 8px"}}/>
+                <Inp value={r.description} onChange={v=>updRow(r.id,"description",v)} placeholder="Details…" style={{fontSize:12,padding:"7px 8px"}}/>
+                <Inp type="number" value={r.qty} onChange={v=>updRow(r.id,"qty",v)} style={{fontSize:12,padding:"7px 8px"}}/>
+                <Sel value={r.unit} onChange={v=>updRow(r.id,"unit",v)} options={["Nos","Set","Pair","Kg","Ltr","Box"]} style={{fontSize:12,padding:"7px 6px"}}/>
+                <Inp type="number" value={r.price} onChange={v=>updRow(r.id,"price",v)} placeholder="0" style={{fontSize:12,padding:"7px 8px"}}/>
+                {rows.length>1?<button onClick={()=>delRow(r.id)} style={{fontSize:16,color:C.danger,background:"none",border:"none",cursor:"pointer"}}>×</button>:<span/>}
+              </div>
+            ))}
+            <div style={{borderTop:`1px solid ${C.cardBorder}`,marginTop:10,paddingTop:10}}>
+              <div style={{display:"flex",justifyContent:"space-between",fontSize:13,color:C.textMuted}}><span>Subtotal</span><span style={{fontWeight:700,color:C.text}}>₹{subtotal.toLocaleString("en-IN")}</span></div>
+              <div style={{display:"flex",justifyContent:"space-between",fontSize:12,color:C.textMuted,marginTop:5}}><span>GST</span><span style={{fontStyle:"italic"}}>As applicable</span></div>
+              <div style={{display:"flex",justifyContent:"space-between",fontSize:14,color:C.brand,marginTop:7,fontWeight:800}}><span>Grand Total</span><span>Subtotal + GST</span></div>
+            </div>
+          </Card>
+          <Btn onClick={generate} disabled={loading||!customer||rows.every(r=>!r.product)} style={{width:"100%"}}>{loading?"⏳ Generating…":"📄 Generate Quotation"}</Btn>
+        </div>
+        <Card>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+            <div style={{fontSize:11,color:C.brand,fontWeight:700,letterSpacing:0.8,textTransform:"uppercase"}}>Quotation Output</div>
+            {quote&&<Btn variant="ghost" onClick={copy} style={{padding:"5px 13px",fontSize:12}}>{copied?"✓ Copied!":"📋 Copy"}</Btn>}
+          </div>
+          {loading?<Spinner/>:quote
+            ?<pre style={{backgroundColor:C.cardAlt,borderRadius:9,padding:16,fontSize:11.5,lineHeight:1.8,color:C.text,whiteSpace:"pre-wrap",border:`1px solid ${C.cardBorder}`,fontFamily:"'Courier New',monospace",margin:0,overflow:"auto",maxHeight:560}}>{quote}</pre>
+            :<div style={{display:"flex",alignItems:"center",justifyContent:"center",height:360,color:C.textMuted,fontSize:13,flexDirection:"column",gap:8}}><div style={{fontSize:30}}>📄</div><div>Fill in details and click Generate</div></div>
+          }
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+// ── FOLLOW-UP MANAGER ─────────────────────────────────────────────────────────
+function FollowUpManager({leads,saveLeads,month,year}) {
+  const today = new Date().toISOString().split("T")[0];
+  const week  = new Date(Date.now()+7*86400000).toISOString().split("T")[0];
+  const active   = leads.filter(l=>!["Won","Lost"].includes(l.status));
+  const overdue  = active.filter(l=>l.followUpDate&&l.followUpDate<today);
+  const dueToday = active.filter(l=>l.followUpDate===today);
+  const upcoming = active.filter(l=>l.followUpDate&&l.followUpDate>today&&l.followUpDate<=week);
+  const noDate   = active.filter(l=>!l.followUpDate);
+
+  const markDone  = id => saveLeads(leads.map(l=>l.id===id?{...l,status:"Contacted",followUpDate:""}:l));
+  const markWon   = id => saveLeads(leads.map(l=>l.id===id?{...l,status:"Won"}:l));
+  const markLost  = id => saveLeads(leads.map(l=>l.id===id?{...l,status:"Lost"}:l));
+  const snooze3   = id => {const d=new Date();d.setDate(d.getDate()+3);saveLeads(leads.map(l=>l.id===id?{...l,followUpDate:d.toISOString().split("T")[0]}:l));};
+  const snooze7   = id => {const d=new Date();d.setDate(d.getDate()+7);saveLeads(leads.map(l=>l.id===id?{...l,followUpDate:d.toISOString().split("T")[0]}:l));};
+  const daysOverdue = date => Math.ceil((new Date(today)-new Date(date))/86400000);
+
+  const LeadCard = ({l,urgencyColor}) => (
+    <div style={{backgroundColor:C.cardAlt,border:`1px solid ${C.cardBorder}`,borderLeft:`3px solid ${urgencyColor}`,borderRadius:8,padding:"13px 16px",marginBottom:10}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
+        <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+          <span style={{fontSize:14,color:C.text,fontWeight:700}}>{l.name}</span>
+          <Tag label={l.status} color={statusColors[l.status]}/>
+          {l.followUpDate&&l.followUpDate<today&&(
+            <span style={{fontSize:10,color:C.danger,fontWeight:700,backgroundColor:C.danger+"18",padding:"2px 8px",borderRadius:12,border:`1px solid ${C.danger}44`}}>{daysOverdue(l.followUpDate)}d overdue</span>
+          )}
+        </div>
+        {l.phone&&<span style={{fontSize:12,color:C.brand,fontWeight:600}}>📞 {l.phone}</span>}
+      </div>
+      <div style={{display:"flex",gap:16,marginBottom:7,flexWrap:"wrap"}}>
+        <span style={{fontSize:12,color:C.textMuted}}>📦 <strong style={{color:C.text}}>{l.product||"—"}</strong></span>
+        <span style={{fontSize:12,color:C.textMuted}}>📍 <strong style={{color:C.text}}>{l.region||"—"}</strong></span>
+        <span style={{fontSize:12,color:C.textMuted}}>👤 <strong style={{color:C.text}}>{l.executive||"Unassigned"}</strong></span>
+        {l.price&&<span style={{fontSize:12,color:C.brand,fontWeight:700}}>💰 ₹{Number(l.price).toLocaleString("en-IN")}</span>}
+      </div>
+      <div style={{display:"flex",gap:16,marginBottom:7,flexWrap:"wrap"}}>
+        {l.followUpDate&&<span style={{fontSize:11,color:l.followUpDate<today?C.danger:C.textMuted}}>🗓 Follow-up: <strong>{l.followUpDate}</strong></span>}
+        {l.createdAt&&<span style={{fontSize:11,color:C.textDim}}>➕ Added: {new Date(l.createdAt).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"})}</span>}
+      </div>
+      {l.notes&&<div style={{backgroundColor:C.card,border:`1px solid ${C.cardBorder}`,borderRadius:6,padding:"7px 11px",marginBottom:10,fontSize:12,color:C.text,lineHeight:1.6}}>📝 {l.notes}</div>}
+      <div style={{display:"flex",gap:7,flexWrap:"wrap",marginTop:4}}>
+        <button onClick={()=>markDone(l.id)} style={{fontSize:11,padding:"5px 11px",borderRadius:6,backgroundColor:C.blue+"18",color:C.blue,border:`1px solid ${C.blue}44`,cursor:"pointer",fontWeight:600}}>✓ Contacted</button>
+        <button onClick={()=>markWon(l.id)}  style={{fontSize:11,padding:"5px 11px",borderRadius:6,backgroundColor:C.success+"18",color:C.success,border:`1px solid ${C.success}44`,cursor:"pointer",fontWeight:600}}>🏆 Won</button>
+        <button onClick={()=>markLost(l.id)} style={{fontSize:11,padding:"5px 11px",borderRadius:6,backgroundColor:C.danger+"18",color:C.danger,border:`1px solid ${C.danger}44`,cursor:"pointer",fontWeight:600}}>✗ Lost</button>
+        <button onClick={()=>snooze3(l.id)}  style={{fontSize:11,padding:"5px 11px",borderRadius:6,backgroundColor:C.cardAlt,color:C.textMuted,border:`1px solid ${C.cardBorder}`,cursor:"pointer"}}>⏰ +3 Days</button>
+        <button onClick={()=>snooze7(l.id)}  style={{fontSize:11,padding:"5px 11px",borderRadius:6,backgroundColor:C.cardAlt,color:C.textMuted,border:`1px solid ${C.cardBorder}`,cursor:"pointer"}}>⏰ +7 Days</button>
+      </div>
+    </div>
+  );
+
+  const Group = ({title,items,color,emptyMsg}) => (
+    <div style={{marginBottom:20}}>
+      <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10,padding:"6px 0",borderBottom:`2px solid ${color}33`}}>
+        <div style={{width:10,height:10,borderRadius:"50%",backgroundColor:color}}/>
+        <div style={{fontSize:13,color,fontWeight:800}}>{title}</div>
+        <div style={{fontSize:12,color:C.textMuted,backgroundColor:color+"18",padding:"1px 8px",borderRadius:12,fontWeight:600}}>{items.length}</div>
+      </div>
+      {items.length===0
+        ?<div style={{fontSize:12,color:C.textMuted,padding:"10px 0 6px",fontStyle:"italic"}}>{emptyMsg||"All clear ✓"}</div>
+        :items.map(l=><LeadCard key={l.id} l={l} urgencyColor={color}/>)
+      }
+    </div>
+  );
+
+  const wonCount  = leads.filter(l=>l.status==="Won").length;
+  const totalVal  = leads.filter(l=>l.price).reduce((s,l)=>s+Number(l.price),0);
+
+  return (
+    <div style={{padding:28}}>
+      <div style={{marginBottom:20}}>
+        <h2 style={{fontSize:20,fontWeight:800,color:C.text,margin:0}}>Follow-up Manager</h2>
+        <div style={{display:"flex",alignItems:"center",gap:8,marginTop:6}}>
+          <span style={{fontSize:12,color:C.textMuted}}>Active pipeline for</span>
+          <PeriodBadge month={month} year={year}/>
+        </div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:10,marginBottom:20}}>
+        {[["Overdue",overdue.length,C.danger,"⚠️"],["Due Today",dueToday.length,C.warning,"📅"],["This Week",upcoming.length,C.success,"🗓"],["Won",wonCount,C.success,"🏆"],["Active",active.length,C.blue,"◎"]].map(([l,v,col,ic])=>(
+          <Card key={l} style={{borderLeft:`3px solid ${col}`,padding:"13px 14px",backgroundColor:C.cardAlt}}>
+            <div style={{fontSize:18,marginBottom:4}}>{ic}</div>
+            <div style={{fontSize:28,fontWeight:900,color:col,lineHeight:1}}>{v}</div>
+            <div style={{fontSize:9,color:C.textMuted,textTransform:"uppercase",letterSpacing:0.8,fontWeight:600,marginTop:5}}>{l}</div>
+          </Card>
+        ))}
+      </div>
+      {totalVal>0&&(
+        <Card style={{marginBottom:20,backgroundColor:"#F7F0E6",borderColor:C.brand+"44",borderLeft:`4px solid ${C.brand}`,padding:"12px 18px"}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+            <div>
+              <div style={{fontSize:10,color:C.textMuted,textTransform:"uppercase",letterSpacing:0.8,fontWeight:600}}>Total Pipeline Value</div>
+              <div style={{fontSize:22,fontWeight:900,color:C.brand,marginTop:3}}>₹{totalVal.toLocaleString("en-IN")}</div>
+            </div>
+            <div style={{textAlign:"right",fontSize:11,color:C.textMuted}}>
+              {wonCount} won · {active.length} active · {noDate.length} no date set
+            </div>
+          </div>
+        </Card>
+      )}
+      <Group title="⚠️ Overdue"    items={overdue}  color={C.danger}  emptyMsg="No overdue follow-ups ✓"/>
+      <Group title="📅 Due Today"  items={dueToday} color={C.warning} emptyMsg="Nothing due today."/>
+      <Group title="🗓 This Week"  items={upcoming} color={C.success} emptyMsg="No follow-ups this week."/>
+      {noDate.length>0&&<Group title="📌 No Date Set" items={noDate} color={C.textMuted}/>}
+    </div>
+  );
+}
+
+// ── ROOT APP ──────────────────────────────────────────────────────────────────
+function JBAutoHub() {
+  const now = new Date();
+  const [tab,  setTab]   = useState("dashboard");
+  const [month,setMonth] = useState(String(now.getMonth()+1).padStart(2,"0"));
+  const [year, setYear]  = useState(String(now.getFullYear()<2026?2026:now.getFullYear()));
+  const [leads,setLeads] = useState([]);
+  const [ready,setReady] = useState(false);
+  const [saving,setSaving] = useState(false);
+
+  const periodKey = `leads_${year}_${month}`;
+
+  // Load from Firebase on period change
+  useEffect(()=>{
+    setReady(false);
+    window.dbGet(periodKey).then(data=>{
+      setLeads(data ? Object.values(data) : []);
+      setReady(true);
+    }).catch(()=>{setLeads([]);setReady(true);});
+  },[periodKey]);
+
+  // Save to Firebase
+  const saveLeads = useCallback(nl=>{
+    setLeads(nl);
+    setSaving(true);
+    // Convert array to object keyed by id for Firebase
+    const obj = {};
+    nl.forEach(l=>{ obj[l.id]=l; });
+    window.dbSet(periodKey, nl.length===0 ? null : obj)
+      .then(()=>setSaving(false))
+      .catch(()=>setSaving(false));
+  },[periodKey]);
+
+  const changeMonth = m => {setMonth(m);setTab("dashboard");};
+  const changeYear  = y => {setYear(y); setTab("dashboard");};
+
+  const nav = [
+    {id:"dashboard",icon:"⬡",label:"Dashboard"},
+    {id:"leads",    icon:"◎",label:"Leads"},
+    {id:"whatsapp", icon:"◉",label:"WhatsApp AI"},
+    {id:"quotation",icon:"◑",label:"Quotation AI"},
+    {id:"followup", icon:"◒",label:"Follow-ups"},
+  ];
+  const selStyle = {width:"100%",padding:"8px 10px",borderRadius:7,border:"1px solid #3A3A3A",backgroundColor:"#272727",color:"#E8E0D0",fontSize:12,fontWeight:700,outline:"none",cursor:"pointer",appearance:"none"};
+
+  return (
+    <div style={{fontFamily:"'DM Sans',system-ui,sans-serif",backgroundColor:C.bg,minHeight:"100vh",color:C.text,display:"flex"}}>
+
+      {/* Sidebar */}
+      <div style={{width:212,backgroundColor:C.sidebar,borderRight:`1px solid ${C.sidebarBdr}`,display:"flex",flexDirection:"column",flexShrink:0}}>
+
+        {/* Brand */}
+        <div style={{padding:"18px 16px 14px",borderBottom:`1px solid ${C.sidebarBdr}`,display:"flex",alignItems:"center",gap:12}}>
+          <JBLogo size={38}/>
+          <div>
+            <div style={{fontSize:9,letterSpacing:3,color:"#888",textTransform:"uppercase",marginBottom:2}}>Jyoti Brothers</div>
+            <div style={{fontSize:16,fontWeight:800,color:"#F0EBE0"}}>Auto<span style={{color:C.brand}}>Hub</span></div>
+          </div>
+        </div>
+
+        {/* Period selector */}
+        <div style={{padding:"12px 14px",borderBottom:`1px solid ${C.sidebarBdr}`}}>
+          <div style={{fontSize:9,letterSpacing:2.5,color:"#666",textTransform:"uppercase",marginBottom:8}}>📅 Period</div>
+          <div style={{display:"flex",flexDirection:"column",gap:7}}>
+            <div style={{position:"relative"}}>
+              <select value={month} onChange={e=>changeMonth(e.target.value)} style={selStyle}>
+                {MONTHS.map((m,i)=><option key={m} value={String(i+1).padStart(2,"0")}>{m}</option>)}
+              </select>
+              <span style={{position:"absolute",right:9,top:"50%",transform:"translateY(-50%)",color:"#E8E0D0",pointerEvents:"none",fontSize:10}}>▾</span>
+            </div>
+            <div style={{position:"relative"}}>
+              <select value={year} onChange={e=>changeYear(e.target.value)} style={selStyle}>
+                {YEARS.map(y=><option key={y} value={y}>{y}</option>)}
+              </select>
+              <span style={{position:"absolute",right:9,top:"50%",transform:"translateY(-50%)",color:"#E8E0D0",pointerEvents:"none",fontSize:10}}>▾</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Nav */}
+        <nav style={{marginTop:6,flex:1}}>
+          {nav.map(n=>(
+            <button key={n.id} onClick={()=>setTab(n.id)}
+              style={{width:"100%",textAlign:"left",padding:"11px 16px",background:tab===n.id?"linear-gradient(90deg,#2E2E2E,transparent)":"transparent",border:"none",borderLeft:tab===n.id?`3px solid ${C.brand}`:"3px solid transparent",color:tab===n.id?"#F0EBE0":"#888",cursor:"pointer",fontSize:13,fontWeight:tab===n.id?700:400,display:"flex",alignItems:"center",gap:10,transition:"all 0.12s"}}>
+              <span style={{fontSize:14}}>{n.icon}</span>{n.label}
+            </button>
+          ))}
+        </nav>
+
+        {/* Footer */}
+        <div style={{padding:"12px 14px",borderTop:`1px solid ${C.sidebarBdr}`,fontSize:9,color:"#555",lineHeight:1.9}}>
+          <div style={{color:"#2D7A4F",fontWeight:700,fontSize:10,marginBottom:2}}>☁ Cloud Sync ON</div>
+          {saving&&<div style={{color:"#B8600A",fontSize:9}}>⏳ Saving…</div>}
+          NE India &amp; Bhutan<br/>
+          <button onClick={()=>{localStorage.removeItem("jb-api-key");location.reload();}}
+            style={{fontSize:9,color:"#555",background:"none",border:"none",cursor:"pointer",padding:0,marginTop:2}}>⚙ Reset API Key</button>
+        </div>
+      </div>
+
+      {/* Main */}
+      <div style={{flex:1,overflow:"auto",maxHeight:"100vh"}}>
+        {!ready
+          ?<div style={{display:"flex",alignItems:"center",justifyContent:"center",height:"100vh",flexDirection:"column",gap:14}}>
+            <div style={{width:32,height:32,borderRadius:"50%",border:`3px solid ${C.brand}`,borderTopColor:"transparent",animation:"jb-spin 0.85s linear infinite"}}/>
+            <div style={{fontSize:13,color:C.textMuted}}>Loading {MONTHS[parseInt(month,10)-1]} {year} from cloud…</div>
+          </div>
+          :<>
+            {tab==="dashboard"&&<Dashboard leads={leads} setTab={setTab} month={month} year={year}/>}
+            {tab==="leads"    &&<LeadManager leads={leads} saveLeads={saveLeads} month={month} year={year}/>}
+            {tab==="whatsapp" &&<WhatsAppAI/>}
+            {tab==="quotation"&&<QuotationGenerator/>}
+            {tab==="followup" &&<FollowUpManager leads={leads} saveLeads={saveLeads} month={month} year={year}/>}
+          </>
+        }
+      </div>
+    </div>
+  );
+}
+
+// ── Entry ─────────────────────────────────────────────────────────────────────
+function App() {
+  const [ready,setReady] = useState(!!localStorage.getItem("jb-api-key"));
+  if (!ready) return <SetupScreen onDone={()=>setReady(true)}/>;
+  return <JBAutoHub/>;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
